@@ -1334,90 +1334,71 @@ footer{text-align:center;color:#84909d;font-size:11px;padding:15px}
 @media(max-width:700px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.head{align-items:flex-start;flex-direction:column}.searchrow{flex-direction:column;align-items:stretch}.label-grid{grid-template-columns:repeat(2,6cm)}table{display:block;overflow-x:auto}}
 @media print{@page{size:A4 portrait;margin:1cm}body{background:#fff}header,.no-print,footer{display:none!important}main{margin:0;padding:0;max-width:none}.panel{padding:0;margin:0;box-shadow:none}#labels{display:grid!important;grid-template-columns:repeat(3,6cm);gap:0}.label{border:1px solid #ddd}.qr{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 
-/* ETIQUETA — padrão visual original do gerador */
+/* ETIQUETA — layout horizontal: logo + número, linha, descrição e QR Code grande à direita */
 .label {
     width: 6cm;
     height: 4cm;
-    padding: 2.5mm;
+    padding: 2mm;
     border: 1px dashed #b8c2cc;
     background: white;
     display: flex;
-    flex-direction: column;
-    justify-content: space-between;
+    flex-direction: row;
+    align-items: center;
+    gap: 1.5mm;
     overflow: hidden;
     break-inside: avoid;
     page-break-inside: avoid;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
 }
-.label-head {
+.label-main {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 8mm;
-    border-bottom: 1px solid var(--dourado);
-    padding-bottom: 1.5mm;
+    flex-direction: column;
+    justify-content: center;
 }
-.label-logo {
-    width: 8mm;
-    height: 7mm;
-    object-fit: contain;
-}
-.label-brand {
+.label-top {
     display: flex;
     align-items: center;
     gap: 1.5mm;
-    color: var(--azul);
-    font-size: 8pt;
-    font-weight: bold;
+    padding-bottom: 1.5mm;
+    border-bottom: 1px solid #283656;
 }
-.label-type {
-    color: var(--azul);
-    font-size: 7pt;
-    font-weight: bold;
-}
-.label-body {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 2mm;
-    flex: 1;
-    min-height: 0;
-}
-.label-info {
-    flex: 1;
-    min-width: 0;
+.label-logo {
+    width: 10mm;
+    height: 10mm;
+    flex: 0 0 10mm;
+    object-fit: contain;
 }
 .label-num {
-    font-size: 19pt;
+    flex: 1;
+    min-width: 0;
+    font-size: 15pt;
     font-weight: 800;
     color: var(--azul);
-    line-height: 1.1;
+    line-height: 1;
     overflow-wrap: anywhere;
 }
 .label-desc {
-    font-size: 7.5pt;
-    font-weight: bold;
-    line-height: 1.2;
-    margin-top: 1.5mm;
-    max-height: 10mm;
+    font-size: 8pt;
+    font-weight: normal;
+    color: var(--azul);
+    line-height: 1.25;
+    margin-top: 2mm;
+    max-height: 19mm;
     overflow: hidden;
     overflow-wrap: anywhere;
 }
 .qr {
-    width: 20mm;
-    height: 20mm;
-    flex: 0 0 20mm;
+    width: 27mm;
+    height: 27mm;
+    flex: 0 0 27mm;
     display: block;
-    object-fit: contain;
     background: white;
+    image-rendering: pixelated;
 }
-.label-foot {
-    text-align: center;
-    font-size: 6.5pt;
-    border-top: 1px solid #dce3ea;
-    padding-top: 1mm;
-    color: var(--azul);
-}
-
 
 
 /* Ajuda sobre as situações patrimoniais */
@@ -1853,16 +1834,17 @@ $('clearSelection').onclick=()=>{selected.clear();renderChoices();$('labels').re
 async function makeLabel(b){
  const QRCode = window.QRCode;
  const card=document.createElement('div');card.className='label';
- const head=document.createElement('div');head.className='label-head';const brand=document.createElement('div');brand.className='label-brand';
+ const main=document.createElement('div');main.className='label-main';
+ const top=document.createElement('div');top.className='label-top';
  const logo=document.createElement('img');logo.className='label-logo';logo.src=LOGO;logo.alt='CRCAL';logo.onerror=()=>logo.style.display='none';
- const name=document.createElement('span');name.textContent='CRCAL';brand.append(logo,name);
- const type=document.createElement('span');type.className='label-type';type.textContent='PATRIMÔNIO';head.append(brand,type);
- const body=document.createElement('div');body.className='label-body';const info=document.createElement('div');info.className='label-info';
- const num=document.createElement('div');num.className='label-num';num.textContent=b.patrimonio;const desc=document.createElement('div');desc.className='label-desc';desc.textContent=b.descricao;info.append(num,desc);
- const canvas=document.createElement('canvas');canvas.className='qr';body.append(info,canvas);
- const foot=document.createElement('div');foot.className='label-foot';foot.textContent='ESCANEIE PARA CONSULTAR ESTE BEM';card.append(head,body,foot);
+ const num=document.createElement('div');num.className='label-num';num.textContent=b.patrimonio;
+ top.append(logo,num);
+ const desc=document.createElement('div');desc.className='label-desc';desc.textContent=b.descricao;
+ main.append(top,desc);
+ const canvas=document.createElement('canvas');canvas.className='qr';
+ card.append(main,canvas);
  const url=BASE+'?id='+encodeURIComponent(b.patrimonio);
- await QRCode.toCanvas(canvas,url,{width:400,margin:3,errorCorrectionLevel:'M'});return card;
+ await QRCode.toCanvas(canvas,url,{width:400,margin:2,errorCorrectionLevel:'M'});return card;
 }
 $('generateLabels').onclick=async()=>{
  const chosen=bens.filter(b=>selected.has(b.id));if(!chosen.length){say('labelMsg','Selecione pelo menos um bem.',true);return}
