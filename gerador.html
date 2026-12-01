@@ -1317,7 +1317,7 @@ button{border:0;border-radius:7px;padding:10px 14px;background:var(--azul);color
 table{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}td,th{text-align:left;padding:10px;border-bottom:1px solid #e8edf2;vertical-align:top}th{color:var(--azul)}
 .searchrow{display:flex;gap:10px;align-items:center;margin-top:12px}.searchrow input{max-width:460px}
 .pager{display:flex;align-items:center;gap:12px;margin-top:12px}.pager span{color:#657383}
-.checkcell{width:35px}.label-grid{display:grid;grid-template-columns:repeat(3,6cm);gap:0;margin-top:15px}
+.checkcell{width:35px}.label-grid{display:grid;grid-template-columns:repeat(2,8cm);gap:0;margin-top:15px}
 .label{width:6cm;height:4cm;border:1px solid #d5dce4;padding:3mm;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;background:#fff;break-inside:avoid}
 .label-head{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #dce3ea;padding-bottom:1mm}
 .label-brand{display:flex;align-items:center;gap:5px;font-weight:bold;color:var(--azul);font-size:8pt}.label-logo{width:9mm;height:9mm;object-fit:contain}
@@ -1331,21 +1331,22 @@ table{width:100%;border-collapse:collapse;font-size:13px;margin-top:12px}td,th{t
 #loginMsg{text-align:center}
 @media(max-width:700px){header{padding:14px}.brand{gap:10px}.header-logo{width:46px;height:46px}h1{font-size:18px}#login{margin:36px auto;padding:26px 22px}}
 footer{text-align:center;color:#84909d;font-size:11px;padding:15px}
-@media(max-width:700px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.head{align-items:flex-start;flex-direction:column}.searchrow{flex-direction:column;align-items:stretch}.label-grid{grid-template-columns:repeat(2,6cm)}table{display:block;overflow-x:auto}}
-@media print{@page{size:A4 portrait;margin:1cm}body{background:#fff}header,.no-print,footer{display:none!important}main{margin:0;padding:0;max-width:none}.panel{padding:0;margin:0;box-shadow:none}#labels{display:grid!important;grid-template-columns:repeat(3,6cm);gap:0}.label{border:1px solid #ddd}.qr{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+@media(max-width:700px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.head{align-items:flex-start;flex-direction:column}.searchrow{flex-direction:column;align-items:stretch}.label-grid{grid-template-columns:8cm}table{display:block;overflow-x:auto}}
+@media print{@page{size:A4 portrait;margin:1cm}body{background:#fff}header,.no-print,footer{display:none!important}main{margin:0;padding:0;max-width:none}.panel{padding:0;margin:0;box-shadow:none}#labels{display:grid!important;grid-template-columns:repeat(2,8cm);gap:0}.label{border:1px solid #ddd}.qr{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 
-/* ETIQUETA — layout horizontal: logo + número, linha, descrição e QR Code grande à direita */
+/* ETIQUETA — 8 x 2,5 cm: logo + número, linha, descrição e QR Code grande à direita */
 .label {
-    width: 6cm;
-    height: 4cm;
-    padding: 2mm;
+    width: 8cm;
+    height: 2.5cm;
+    padding: 1.5mm 2mm;
     border: 1px dashed #b8c2cc;
     background: white;
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 1.5mm;
+    gap: 2.5mm;
     overflow: hidden;
+    box-sizing: border-box;
     break-inside: avoid;
     page-break-inside: avoid;
     -webkit-print-color-adjust: exact;
@@ -1362,44 +1363,46 @@ footer{text-align:center;color:#84909d;font-size:11px;padding:15px}
 .label-top {
     display: flex;
     align-items: center;
-    gap: 1.5mm;
-    padding-bottom: 1.5mm;
+    gap: 2.5mm;
+    padding-bottom: 1.2mm;
     border-bottom: 1px solid #283656;
 }
 .label-logo {
-    width: 10mm;
-    height: 10mm;
-    flex: 0 0 10mm;
+    width: auto;
+    height: 10.5mm;
+    max-width: 22mm;
+    flex: 0 0 auto;
     object-fit: contain;
 }
 .label-num {
     flex: 1;
     min-width: 0;
-    font-size: 15pt;
+    font-size: 26pt;
     font-weight: 800;
     color: var(--azul);
     line-height: 1;
-    overflow-wrap: anywhere;
+    white-space: nowrap;
 }
 .label-desc {
-    font-size: 8pt;
+    font-size: 8.5pt;
     font-weight: normal;
     color: var(--azul);
-    line-height: 1.25;
-    margin-top: 2mm;
-    max-height: 19mm;
+    line-height: 1.2;
+    margin-top: 1.2mm;
     overflow: hidden;
     overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
 }
 .qr {
-    width: 27mm;
-    height: 27mm;
-    flex: 0 0 27mm;
+    width: 21.5mm;
+    height: 21.5mm;
+    flex: 0 0 21.5mm;
     display: block;
     background: white;
     image-rendering: pixelated;
 }
-
 
 /* Ajuda sobre as situações patrimoniais */
 .status-help {
@@ -1557,7 +1560,7 @@ td.table-actions {
 <div id="listHost"></div><div class="pager"><button id="prev" class="alt">Anterior</button><span id="pageInfo"></span><button id="next" class="alt">Próxima</button></div>
 </section>
 <section id="tab-etiquetas" class="panel no-print hidden">
-<h2>Gerar etiquetas</h2><p class="muted">Selecione somente os bens que deseja imprimir. As etiquetas são geradas sob demanda, no formato 6 × 4 cm.</p>
+<h2>Gerar etiquetas</h2><p class="muted">Selecione somente os bens que deseja imprimir. As etiquetas são geradas sob demanda, no formato 8 × 2,5 cm.</p>
 <div class="searchrow"><input id="searchLabels" placeholder="Filtrar por patrimônio ou descrição..."><button id="selectVisible" class="alt">Selecionar exibidos</button><button id="clearSelection" class="alt">Limpar seleção</button></div>
 <div id="labelChoices"></div><div class="actions"><button id="generateLabels">Gerar etiquetas selecionadas</button><button id="printLabels" class="alt" disabled>Imprimir A4</button></div><p id="labelMsg" class="notice"></p>
 </section>
@@ -1620,7 +1623,7 @@ td.table-actions {
   <div id="usersHost">Carregando usuários...</div>
 </div>
 </section>
-<section class="panel hidden" id="labelPreview"><div class="no-print"><h2>Prévia das etiquetas — 6 × 4 cm</h2><p class="muted">Na impressão, selecione tamanho real ou escala de 100%.</p></div><div id="labels" class="label-grid"></div></section>
+<section class="panel hidden" id="labelPreview"><div class="no-print"><h2>Prévia das etiquetas — 8 × 2,5 cm</h2><p class="muted">Na impressão, selecione tamanho real ou escala de 100%.</p></div><div id="labels" class="label-grid"></div></section>
 </section>
 </main><footer>Conselho Regional de Contabilidade de Alagoas</footer>
 <script>
