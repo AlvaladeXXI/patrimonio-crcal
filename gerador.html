@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gerenciamento Patrimonial | CRCAL</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 
 <script>
 /* QR Code incorporado localmente; não depende de CDN. */
@@ -1484,6 +1485,26 @@ td.table-actions {
   .user-management .form-grid { grid-template-columns:1fr; }
 }
 
+
+/* Importação do relatório SPW */
+.import-box{border:1px solid #dce3ea;border-radius:10px;padding:16px;margin-top:14px;background:#fbfcfe}
+.import-box input[type=file]{margin-top:6px}
+.spw-summary{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.spw-stat{background:#f2f5f8;border:1px solid #e0e6ec;border-radius:8px;padding:10px 14px;min-width:135px}
+.spw-stat strong{display:block;font-size:20px;color:var(--azul)}
+.spw-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+.spw-check{display:flex;align-items:center;gap:7px}
+.spw-check input{width:auto}
+.spw-preview{max-height:520px;overflow:auto;border:1px solid #e0e6ec;border-radius:8px;margin-top:10px}
+.spw-preview table{margin:0;min-width:850px}
+.spw-preview th{position:sticky;top:0;background:#f4f7fa;z-index:1}
+.spw-preview td{font-size:12px}
+.spw-duplicate{color:#a51b18;font-weight:bold}
+.spw-new{color:#176b3a;font-weight:bold}
+.table-actions{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:nowrap;white-space:nowrap}
+.table-actions button{margin:0!important;min-width:76px;padding:9px 12px}
+@media(max-width:700px){.spw-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 </style>
 </head>
 <body>
@@ -1500,6 +1521,7 @@ td.table-actions {
 <button class="tab active" data-tab="cadastro">Cadastrar bem</button>
 <button class="tab alt" data-tab="bens">Bens cadastrados</button>
 <button class="tab alt" data-tab="etiquetas">Etiquetas</button>
+<button class="tab alt admin-only hidden" data-tab="importar">Importar SPW</button>
 <button class="tab alt admin-only hidden" data-tab="usuarios">Usuários</button>
 </nav>
 <section id="tab-cadastro" class="panel no-print">
@@ -1558,6 +1580,33 @@ td.table-actions {
 <div class="searchrow"><input id="searchLabels" placeholder="Filtrar por patrimônio ou descrição..."><button id="selectVisible" class="alt">Selecionar exibidos</button><button id="clearSelection" class="alt">Limpar seleção</button></div>
 <div id="labelChoices"></div><div class="actions"><button id="generateLabels">Gerar etiquetas selecionadas</button><button id="printLabels" class="alt" disabled>Imprimir A4</button></div><p id="labelMsg" class="notice"></p>
 </section>
+
+<section id="tab-importar" class="panel hidden no-print admin-only">
+<h2>Importar bens do SPW</h2>
+<p class="muted">Selecione o relatório “Termo de Responsabilidade” em PDF exportado pelo Spiderware. O sistema fará a leitura, mostrará uma prévia e identificará números patrimoniais já cadastrados. Nada será gravado até você confirmar.</p>
+<div class="import-box">
+  <label for="spwFile">Relatório SPW (PDF)</label>
+  <input id="spwFile" type="file" accept="application/pdf,.pdf">
+  <div class="actions">
+    <button id="readSpwBtn">Ler e conferir PDF</button>
+    <button id="clearSpwBtn" class="alt" type="button">Limpar</button>
+  </div>
+  <p id="spwMsg" class="notice" aria-live="polite"></p>
+  <div id="spwSummary" class="spw-summary hidden"></div>
+  <div id="spwPreviewWrap" class="hidden">
+    <div class="spw-toolbar">
+      <label class="spw-check"><input id="spwSelectNew" type="checkbox" checked> Selecionar todos os bens novos</label>
+      <span id="spwSelectionInfo" class="muted"></span>
+    </div>
+    <div id="spwPreview" class="spw-preview"></div>
+    <div class="actions">
+      <button id="importSpwBtn" disabled>Importar selecionados para o Supabase</button>
+    </div>
+    <p class="muted">A situação “ATIVO” do relatório será convertida para “EM USO”. “BAIXADO” continuará “BAIXADO”. Conta contábil, valor, documento e observação serão preservados no campo Observação do cadastro.</p>
+  </div>
+</div>
+</section>
+
 <section id="tab-usuarios" class="panel hidden no-print admin-only">
 <h2>Gerenciar usuários</h2>
 <p class="muted">Cadastre o perfil de usuários que já possuem conta no Supabase Auth. A criação da conta e o envio do convite/senha são feitos no painel do Supabase.</p>
@@ -1607,11 +1656,11 @@ const ADMIN_ID = '1e3620f2-2a98-456f-9741-14c6a597701a';
 const PAGE_SIZE = 15, selected = new Set();
 function say(id, msg, error=false){$(id).textContent=msg;$(id).classList.toggle('error',error)}
 function showTab(name){
- if (name === 'cadastro' || name === 'usuarios') {
+ if (name === 'cadastro' || name === 'usuarios' || name === 'importar') {
    if (currentProfile?.perfil !== 'ADMIN') name = 'bens';
  }
  document.querySelectorAll('[data-tab]').forEach(b=>{b.classList.toggle('active',b.dataset.tab===name);b.classList.toggle('alt',b.dataset.tab!==name)});
- ['cadastro','bens','etiquetas','usuarios'].forEach(t=>{
+ ['cadastro','bens','etiquetas','importar','usuarios'].forEach(t=>{
    const el=$('tab-'+t);
    if(el) el.classList.toggle('hidden',t!==name);
  });
@@ -1822,6 +1871,340 @@ $('generateLabels').onclick=async()=>{
  catch(e){say('labelMsg','Falha ao gerar etiqueta: '+e.message,true)}finally{btn.disabled=false}
 };
 $('printLabels').onclick=()=>window.print();
+
+
+// ============================================================
+// IMPORTAÇÃO DO RELATÓRIO SPW (PDF)
+// ============================================================
+
+let spwRows = [];
+
+function spwNormalize(value) {
+    return clean(value).replace(/\s+/g, ' ').trim();
+}
+
+function spwNumberKey(value) {
+    return spwNormalize(value).replace(/^0+(?=\d)/, '').toLocaleUpperCase('pt-BR');
+}
+
+function spwGroupLines(items, pageHeight) {
+    const lines = [];
+    items.forEach(item => {
+        const str = spwNormalize(item.str);
+        if (!str) return;
+
+        // PDF.js usa coordenadas com origem inferior; convertemos para topo.
+        const x = item.transform ? item.transform[4] : 0;
+        const y = pageHeight - (item.transform ? item.transform[5] : 0);
+
+        let line = lines.find(candidate => Math.abs(candidate.y - y) <= 2.2);
+        if (!line) {
+            line = { y, items: [] };
+            lines.push(line);
+        }
+        line.items.push({ x, str });
+    });
+
+    lines.forEach(line => line.items.sort((a, b) => a.x - b.x));
+    lines.sort((a, b) => a.y - b.y);
+    return lines;
+}
+
+function spwJoinColumn(lines, minX, maxX) {
+    return spwNormalize(lines
+        .flatMap(line => line.items
+            .filter(item => item.x >= minX && item.x < maxX)
+            .map(item => ({ y: line.y, x: item.x, str: item.str })))
+        .sort((a, b) => a.y - b.y || a.x - b.x)
+        .map(item => item.str)
+        .join(' '));
+}
+
+function spwExtractLocation(lines, fallback) {
+    for (const line of lines) {
+        const hasLocationLabel = line.items.some(item => /Localiza[cç][aã]o/i.test(item.str));
+        if (!hasLocationLabel) continue;
+
+        // A localização fica na coluna logo após o rótulo, antes dos títulos das colunas.
+        const value = line.items
+            .filter(item => item.x >= 85 && item.x < 300)
+            .map(item => item.str)
+            .join(' ')
+            .trim();
+        if (value) return value;
+    }
+    return fallback || '';
+}
+
+async function parseSpwPdf(file) {
+    if (!window.pdfjsLib) throw new Error('A biblioteca de leitura de PDF não foi carregada. Atualize a página e tente novamente.');
+    pdfjsLib.GlobalWorkerOptions.workerSrc =
+        'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+
+    const buffer = await file.arrayBuffer();
+    const pdfDoc = await pdfjsLib.getDocument({ data: buffer }).promise;
+    const records = [];
+    let currentLocation = '';
+
+    for (let pageNumber = 1; pageNumber <= pdfDoc.numPages; pageNumber++) {
+        const pdfPage = await pdfDoc.getPage(pageNumber);
+        const viewport = pdfPage.getViewport({ scale: 1 });
+        const content = await pdfPage.getTextContent();
+        const lines = spwGroupLines(content.items, viewport.height);
+
+        currentLocation = spwExtractLocation(lines, currentLocation);
+
+        // Cada bem começa com o número patrimonial na primeira coluna (x < 55).
+        // O rodapé do Termo de Responsabilidade pode começar logo após o último bem.
+        // Detectamos esse ponto para não incorporar o texto do rodapé à descrição/observação.
+        const footerLine = lines.find(line =>
+            line.items.some(item => /^Responsabilidade:$/i.test(item.str.trim()))
+        );
+        const contentBottom = footerLine ? footerLine.y : viewport.height - 25;
+
+        const starts = [];
+        lines.forEach((line, index) => {
+            if (line.y < 78 || line.y >= contentBottom) return;
+            const first = line.items.find(item => item.x >= 10 && item.x < 55);
+            if (!first) return;
+            const candidate = first.str.replace(/[^\d]/g, '');
+            if (candidate && /^\d+$/.test(candidate) && candidate.length <= 12) {
+                starts.push({ index, y: line.y, patrimonio: candidate });
+            }
+        });
+
+        for (let i = 0; i < starts.length; i++) {
+            const start = starts[i];
+            const endY = i + 1 < starts.length ? starts[i + 1].y : contentBottom;
+            const rowLines = lines.filter(line => line.y >= start.y - 1 && line.y < endY - 0.5);
+            const description = spwJoinColumn(rowLines, 58, 340);
+            const conta = spwJoinColumn(rowLines, 340, 420);
+            const valor = spwJoinColumn(rowLines, 420, 470);
+            const situacaoOriginal = spwJoinColumn(rowLines, 470, 555).toLocaleUpperCase('pt-BR');
+            const documento = spwJoinColumn(rowLines, 555, 610);
+            const observacao = spwJoinColumn(rowLines, 610, 850);
+
+            if (!description) continue;
+            let situacao = '';
+            if (/\bBAIXADO\b/.test(situacaoOriginal)) situacao = 'BAIXADO';
+            else if (/\bATIVO\b/.test(situacaoOriginal)) situacao = 'EM USO';
+
+            const detalhes = [];
+            if (conta) detalhes.push('Conta contábil: ' + conta);
+            if (valor) detalhes.push('Valor atual no SPW: ' + valor);
+            if (documento) detalhes.push('Documento: ' + documento);
+            if (observacao) detalhes.push('Observação do SPW: ' + observacao);
+
+            records.push({
+                patrimonio: start.patrimonio,
+                descricao: description,
+                localizacao: currentLocation,
+                marca_modelo: '',
+                responsavel: '',
+                situacao: situacao || 'EM USO',
+                observacao: detalhes.join(' | '),
+                situacao_spw: situacaoOriginal,
+                pagina_spw: pageNumber
+            });
+        }
+    }
+
+    return records;
+}
+
+function renderSpwPreview() {
+    const host = $('spwPreview');
+    host.replaceChildren();
+
+    if (!spwRows.length) {
+        host.textContent = 'Nenhum bem foi identificado no PDF.';
+        return;
+    }
+
+    const table = document.createElement('table');
+    const thead = document.createElement('thead');
+    const headRow = document.createElement('tr');
+    ['Importar', 'Patrimônio', 'Descrição', 'Localização', 'Situação', 'Conferência'].forEach(label => {
+        const th = document.createElement('th');
+        th.textContent = label;
+        headRow.append(th);
+    });
+    thead.append(headRow);
+    table.append(thead);
+
+    const tbody = document.createElement('tbody');
+    spwRows.forEach((row, index) => {
+        const tr = document.createElement('tr');
+
+        const checkCell = document.createElement('td');
+        const check = document.createElement('input');
+        check.type = 'checkbox';
+        check.className = 'spw-row-check';
+        check.dataset.index = String(index);
+        check.checked = !row.duplicate;
+        check.disabled = row.duplicate || row.invalid;
+        check.addEventListener('change', updateSpwSelection);
+        checkCell.append(check);
+
+        const values = [
+            row.patrimonio,
+            row.descricao,
+            row.localizacao || '—',
+            row.situacao
+        ];
+        tr.append(checkCell);
+        values.forEach(value => {
+            const td = document.createElement('td');
+            td.textContent = value;
+            tr.append(td);
+        });
+
+        const statusCell = document.createElement('td');
+        statusCell.textContent = row.duplicate ? 'Já cadastrado' : row.invalid ? 'Dados incompletos' : 'Novo';
+        statusCell.className = row.duplicate || row.invalid ? 'spw-duplicate' : 'spw-new';
+        tr.append(statusCell);
+        tbody.append(tr);
+    });
+
+    table.append(tbody);
+    host.append(table);
+    $('spwPreviewWrap').classList.remove('hidden');
+    updateSpwSelection();
+}
+
+function updateSpwSelection() {
+    const checks = [...document.querySelectorAll('.spw-row-check')];
+    const selectedCount = checks.filter(check => check.checked && !check.disabled).length;
+    $('spwSelectionInfo').textContent = selectedCount + ' bem(ns) selecionado(s) para importação';
+    $('importSpwBtn').disabled = selectedCount === 0;
+    const eligible = checks.filter(check => !check.disabled);
+    $('spwSelectNew').checked = eligible.length > 0 && eligible.every(check => check.checked);
+    $('spwSelectNew').indeterminate = eligible.some(check => check.checked) && !eligible.every(check => check.checked);
+}
+
+$('spwSelectNew').addEventListener('change', () => {
+    document.querySelectorAll('.spw-row-check:not(:disabled)').forEach(check => {
+        check.checked = $('spwSelectNew').checked;
+    });
+    updateSpwSelection();
+});
+
+$('readSpwBtn').onclick = async () => {
+    if (currentProfile?.perfil !== 'ADMIN') return;
+    const file = $('spwFile').files?.[0];
+    if (!file) {
+        say('spwMsg', 'Selecione o relatório PDF do SPW.', true);
+        return;
+    }
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+        say('spwMsg', 'O arquivo selecionado não é um PDF.', true);
+        return;
+    }
+
+    const button = $('readSpwBtn');
+    button.disabled = true;
+    $('spwPreviewWrap').classList.add('hidden');
+    $('spwSummary').classList.add('hidden');
+    say('spwMsg', 'Lendo o PDF. Aguarde...');
+    try {
+        const extracted = await parseSpwPdf(file);
+        if (!extracted.length) throw new Error('Não consegui identificar bens. Confira se o PDF é o relatório Termo de Responsabilidade do SPW.');
+
+        const existing = new Set(bens.map(item => spwNumberKey(item.patrimonio)));
+        const seen = new Set();
+        spwRows = extracted.map(row => {
+            const key = spwNumberKey(row.patrimonio);
+            const duplicateInPdf = seen.has(key);
+            seen.add(key);
+            const duplicateInDatabase = existing.has(key);
+            const invalid = !row.patrimonio || !row.descricao;
+            return { ...row, duplicate: duplicateInPdf || duplicateInDatabase, duplicateInPdf, duplicateInDatabase, invalid };
+        });
+
+        const duplicates = spwRows.filter(row => row.duplicate).length;
+        const invalid = spwRows.filter(row => row.invalid).length;
+        const newCount = spwRows.filter(row => !row.duplicate && !row.invalid).length;
+        $('spwSummary').innerHTML = `
+            <div class="spw-stat"><strong>${spwRows.length}</strong><span>Bens identificados</span></div>
+            <div class="spw-stat"><strong>${newCount}</strong><span>Novos para importar</span></div>
+            <div class="spw-stat"><strong>${duplicates}</strong><span>Duplicados</span></div>
+            <div class="spw-stat"><strong>${invalid}</strong><span>Incompletos</span></div>`;
+        $('spwSummary').classList.remove('hidden');
+        renderSpwPreview();
+        say('spwMsg', 'Leitura concluída. Confira a prévia antes de importar.');
+    } catch (error) {
+        say('spwMsg', 'Erro na leitura: ' + error.message, true);
+    } finally {
+        button.disabled = false;
+    }
+};
+
+$('importSpwBtn').onclick = async () => {
+    if (currentProfile?.perfil !== 'ADMIN') return;
+    const checks = [...document.querySelectorAll('.spw-row-check:checked:not(:disabled)')];
+    const selectedRows = checks
+        .map(check => spwRows[Number(check.dataset.index)])
+        .filter(Boolean);
+
+    if (!selectedRows.length) {
+        say('spwMsg', 'Selecione pelo menos um bem novo.', true);
+        return;
+    }
+
+    const confirmImport = confirm(
+        'Confirma a importação de ' + selectedRows.length +
+        ' bem(ns) para o Supabase? Os números já cadastrados não serão sobrescritos.'
+    );
+    if (!confirmImport) return;
+
+    const button = $('importSpwBtn');
+    button.disabled = true;
+    $('readSpwBtn').disabled = true;
+    let imported = 0;
+
+    try {
+        // Inserção em lotes para evitar requisições muito grandes.
+        for (let i = 0; i < selectedRows.length; i += 100) {
+            const batch = selectedRows.slice(i, i + 100).map(row => ({
+                patrimonio: row.patrimonio,
+                descricao: row.descricao,
+                localizacao: row.localizacao,
+                marca_modelo: row.marca_modelo,
+                responsavel: row.responsavel,
+                situacao: row.situacao,
+                observacao: row.observacao
+            }));
+
+            const { error } = await db.from('bens_patrimoniais').insert(batch);
+            if (error) throw new Error(error.message);
+            imported += batch.length;
+            say('spwMsg', 'Importando... ' + imported + ' de ' + selectedRows.length + ' bem(ns).');
+        }
+
+        say('spwMsg', 'Importação concluída: ' + imported + ' bem(ns) cadastrados.');
+        await loadBens();
+        $('spwPreviewWrap').classList.add('hidden');
+        $('spwSummary').classList.add('hidden');
+        $('spwFile').value = '';
+        spwRows = [];
+    } catch (error) {
+        say('spwMsg', 'A importação foi interrompida após ' + imported + ' bem(ns). Erro: ' + error.message, true);
+        await loadBens();
+    } finally {
+        button.disabled = false;
+        $('readSpwBtn').disabled = false;
+    }
+};
+
+$('clearSpwBtn').onclick = () => {
+    $('spwFile').value = '';
+    $('spwPreview').replaceChildren();
+    $('spwPreviewWrap').classList.add('hidden');
+    $('spwSummary').classList.add('hidden');
+    $('spwSelectNew').checked = true;
+    spwRows = [];
+    say('spwMsg', 'Seleção limpa.');
+};
 
 // ============================================================
 // PERFIS E GERENCIAMENTO DE USUÁRIOS
