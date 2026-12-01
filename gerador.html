@@ -1516,7 +1516,7 @@ td.table-actions {
 <button class="tab active" data-tab="cadastro">Cadastrar bem</button>
 <button class="tab alt" data-tab="bens">Bens cadastrados</button>
 <button class="tab alt" data-tab="etiquetas">Etiquetas</button>
-<button class="tab alt admin-only hidden" data-tab="importar">Importar Relatório</button>
+<button class="tab alt admin-only hidden" data-tab="importar">Importar</button>
 <button class="tab alt admin-only hidden" data-tab="usuarios">Usuários</button>
 </nav>
 <section id="tab-cadastro" class="panel no-print">
@@ -2131,7 +2131,7 @@ $('readSpwBtn').onclick = async () => {
     if (currentProfile?.perfil !== 'ADMIN') return;
     const file = $('spwFile').files?.[0];
     if (!file) {
-        say('spwMsg', 'Selecione o relatório PDF.', true);
+        say('spwMsg', 'Selecione o relatório PDF do SPW.', true);
         return;
     }
     if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
@@ -2191,7 +2191,7 @@ $('importSpwBtn').onclick = async () => {
 
     const confirmImport = confirm(
         'Confirma a importação de ' + selectedRows.length +
-        ' bem(ns) para o Supabase? Os números já cadastrados não serão sobrescritos.'
+        ' bem(ns) para o banco de dados? Os números já cadastrados não serão sobrescritos.'
     );
     if (!confirmImport) return;
 
