@@ -1434,6 +1434,11 @@ footer{text-align:center;color:#84909d;font-size:11px;padding:15px}
     font-size: 13px;
 }
 
+/* Itens por página */
+.pager { flex-wrap: wrap; }
+.page-size { display:flex; align-items:center; gap:6px; margin:0 0 0 auto; font-weight:normal; font-size:13px; color:#657383; }
+.page-size select { width:auto; padding:7px 9px; }
+
 /* Filtros da listagem */
 .searchrow select {
     max-width: 260px;
@@ -1563,7 +1568,15 @@ td.table-actions {
     </select>
     <button id="refresh" class="alt">Atualizar</button>
 </div>
-<div id="listHost"></div><div class="pager"><button id="prev" class="alt">Anterior</button><span id="pageInfo"></span><button id="next" class="alt">Próxima</button></div>
+<div id="listHost"></div><div class="pager"><button id="prev" class="alt">Anterior</button><span id="pageInfo"></span><button id="next" class="alt">Próxima</button>
+    <label class="page-size" for="pageSize">Mostrar
+        <select id="pageSize">
+            <option value="20" selected>20</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+        </select>
+        por página</label>
+</div>
 </section>
 <section id="tab-etiquetas" class="panel no-print hidden">
 <h2>Gerar etiquetas</h2><p class="muted">Selecione somente os bens que deseja imprimir. As etiquetas são geradas sob demanda, no formato 8 × 2,5 cm.</p>
@@ -1643,7 +1656,7 @@ const clean = v => String(v ?? '').trim();
 let bens = [], page = 1, editingId = null;
 let currentProfile = null;
 const ADMIN_ID = '1e3620f2-2a98-456f-9741-14c6a597701a';
-const PAGE_SIZE = 15, selected = new Set();
+let PAGE_SIZE = 20; const selected = new Set();
 function say(id, msg, error=false){$(id).textContent=msg;$(id).classList.toggle('error',error)}
 function showTab(name){
  if (name === 'cadastro' || name === 'usuarios' || name === 'importar') {
@@ -1824,6 +1837,12 @@ $('prev').onclick = () => {
 
 $('next').onclick = () => {
     page++;
+    renderList();
+};
+
+$('pageSize').onchange = () => {
+    PAGE_SIZE = Number($('pageSize').value) || 20;
+    page = 1;
     renderList();
 };
 
