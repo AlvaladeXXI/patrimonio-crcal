@@ -1434,6 +1434,12 @@ footer{text-align:center;color:#84909d;font-size:11px;padding:15px}
     font-size: 13px;
 }
 
+/* Foto do bem */
+.foto-preview { margin-top:10px; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.foto-preview img { max-width:180px; max-height:140px; border-radius:8px; border:1px solid #dce3ea; object-fit:cover; }
+.foto-thumb { width:48px; height:48px; object-fit:cover; border-radius:6px; border:1px solid #dce3ea; display:block; cursor:zoom-in; background:#f2f5f8; }
+.foto-cell { width:62px; }
+
 /* Itens por página */
 .pager { flex-wrap: wrap; }
 .page-size { display:flex; align-items:center; gap:6px; margin:0 0 0 auto; font-weight:normal; font-size:13px; color:#657383; }
@@ -1516,7 +1522,7 @@ td.table-actions {
 <button class="tab active" data-tab="cadastro">Cadastrar bem</button>
 <button class="tab alt" data-tab="bens">Bens cadastrados</button>
 <button class="tab alt" data-tab="etiquetas">Etiquetas</button>
-<button class="tab alt admin-only hidden" data-tab="importar">Importar</button>
+<button class="tab alt admin-only hidden" data-tab="importar">Importar Relatório</button>
 <button class="tab alt admin-only hidden" data-tab="usuarios">Usuários</button>
 </nav>
 <section id="tab-cadastro" class="panel no-print">
@@ -1539,6 +1545,15 @@ td.table-actions {
 <div><label for="marca">Marca / modelo</label><input id="marca" placeholder="Ex.: Dell OptiPlex"></div>
 <div><label for="resp">Responsável / setor</label><input id="resp" placeholder="Ex.: DECOB"></div>
 <div><label for="obs">Observação</label><input id="obs" placeholder="Informação interna"></div>
+<div class="wide">
+    <label for="foto">Foto do bem</label>
+    <input id="foto" type="file" accept="image/*">
+    <div id="fotoPreviewBox" class="foto-preview hidden">
+        <img id="fotoPreview" alt="Prévia da foto do bem">
+        <button type="button" id="removeFoto" class="danger">Remover foto</button>
+    </div>
+    <p class="muted" style="margin:6px 0 0">Opcional. Pelo celular, você pode tirar a foto na hora. A imagem é reduzida automaticamente antes do envio.</p>
+</div>
 </div>
 <details class="status-help">
     <summary>Entenda as situações patrimoniais</summary>
@@ -1678,13 +1693,119 @@ async function loadBens(){
  if(error){say('formMsg','Erro ao carregar: '+error.message,true);return}
  bens=data||[];renderList();renderChoices();say('formMsg','');
 }
+// ============================================================
+// FOTO DO BEM (Supabase Storage)
+// ============================================================
+const FOTO_BUCKET = 'fotos-bens';
+let fotoState = { file: null, previewUrl: null, current: null, remove: false };
+
+function safeUrl(url) {
+    return /^https:\/\//i.test(clean(url)) ? clean(url) : '';
+}
+
+function renderFotoPreview() {
+    const box = $('fotoPreviewBox'), img = $('fotoPreview'), btn = $('removeFoto');
+    let src = '';
+    if (fotoState.file) {
+        src = fotoState.previewUrl;
+        btn.textContent = 'Cancelar nova foto';
+    } else if (fotoState.current && !fotoState.remove) {
+        src = safeUrl(fotoState.current.url);
+        btn.textContent = 'Remover foto';
+    }
+    if (src) { img.src = src; box.classList.remove('hidden'); }
+    else { img.removeAttribute('src'); box.classList.add('hidden'); }
+}
+
+function resetFotoState(current = null) {
+    if (fotoState.previewUrl) URL.revokeObjectURL(fotoState.previewUrl);
+    fotoState = { file: null, previewUrl: null, current, remove: false };
+    $('foto').value = '';
+    renderFotoPreview();
+}
+
+$('foto').addEventListener('change', () => {
+    const file = $('foto').files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+        say('formMsg', 'Selecione um arquivo de imagem.', true);
+        $('foto').value = '';
+        return;
+    }
+    if (fotoState.previewUrl) URL.revokeObjectURL(fotoState.previewUrl);
+    fotoState.file = file;
+    fotoState.previewUrl = URL.createObjectURL(file);
+    fotoState.remove = false;
+    say('formMsg', '');
+    renderFotoPreview();
+});
+
+$('removeFoto').addEventListener('click', () => {
+    if (fotoState.file) {
+        // Cancela a nova foto escolhida e volta a mostrar a foto atual (se existir).
+        if (fotoState.previewUrl) URL.revokeObjectURL(fotoState.previewUrl);
+        fotoState.file = null;
+        fotoState.previewUrl = null;
+        $('foto').value = '';
+    } else if (fotoState.current) {
+        fotoState.remove = true;
+    }
+    renderFotoPreview();
+});
+
+// Reduz a imagem (máx. 1280 px no maior lado) e converte para JPEG.
+function compressImage(file, maxSize = 1280, quality = 0.82) {
+    return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+            URL.revokeObjectURL(url);
+            const ratio = Math.min(1, maxSize / Math.max(img.width, img.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * ratio));
+            canvas.height = Math.max(1, Math.round(img.height * ratio));
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('Não foi possível processar a imagem.')), 'image/jpeg', quality);
+        };
+        img.onerror = () => {
+            URL.revokeObjectURL(url);
+            reject(new Error('Não foi possível ler a imagem. Tente outro arquivo (JPG ou PNG).'));
+        };
+        img.src = url;
+    });
+}
+
+async function uploadFoto(patrimonio, file) {
+    const blob = await compressImage(file);
+    const name = clean(patrimonio).replace(/[^a-zA-Z0-9_-]/g, '_') || 'bem';
+    const path = name + '-' + Date.now() + '.jpg';
+    const { error } = await db.storage.from(FOTO_BUCKET).upload(path, blob, {
+        contentType: 'image/jpeg',
+        cacheControl: '31536000',
+        upsert: false
+    });
+    if (error) throw new Error(error.message);
+    const { data } = db.storage.from(FOTO_BUCKET).getPublicUrl(path);
+    return { path, url: data.publicUrl };
+}
+
+async function deleteFotoStorage(path) {
+    if (!path) return;
+    try { await db.storage.from(FOTO_BUCKET).remove([path]); } catch (e) { /* não bloqueia o fluxo */ }
+}
+
 function resetForm(){
  editingId=null;['pat','desc','loc','marca','resp','obs'].forEach(id=>$(id).value='');$('sit').value='EM USO';
  $('formTitle').textContent='Cadastrar novo bem';$('saveBtn').textContent='Salvar bem';$('cancelEdit').classList.add('hidden');
+ resetFotoState();
 }
 function beginEdit(b){
  editingId=b.id;$('pat').value=b.patrimonio||'';$('desc').value=b.descricao||'';$('loc').value=b.localizacao||'';
  $('marca').value=b.marca_modelo||'';$('resp').value=b.responsavel||'';$('obs').value=b.observacao||'';$('sit').value=b.situacao||'EM USO';
+ resetFotoState(b.foto_url ? { url: b.foto_url, path: b.foto_path || '' } : null);
  $('formTitle').textContent='Editar bem patrimonial';$('saveBtn').textContent='Salvar alterações';$('cancelEdit').classList.remove('hidden');
  showTab('cadastro');window.scrollTo({top:0,behavior:'smooth'});
 }
@@ -1694,9 +1815,30 @@ $('saveBtn').onclick=async()=>{
  marca_modelo:clean($('marca').value),responsavel:clean($('resp').value),situacao:$('sit').value,observacao:clean($('obs').value)};
  if(!b.patrimonio||!b.descricao){say('formMsg','Informe o número patrimonial e a descrição.',true);return}
  $('saveBtn').disabled=true;say('formMsg','Salvando...');
+
+ let uploaded=null;
+ const oldPath=fotoState.current?.path||'';
+ try{
+  if(fotoState.file){
+   say('formMsg','Enviando foto...');
+   uploaded=await uploadFoto(b.patrimonio,fotoState.file);
+   b.foto_url=uploaded.url;b.foto_path=uploaded.path;
+  }else if(fotoState.remove){
+   b.foto_url=null;b.foto_path=null;
+  }
+ }catch(e){
+  $('saveBtn').disabled=false;
+  say('formMsg','Não foi possível enviar a foto: '+e.message,true);return;
+ }
+
  let result=editingId?await db.from('bens_patrimoniais').update(b).eq('id',editingId):await db.from('bens_patrimoniais').insert(b);
  $('saveBtn').disabled=false;
- if(result.error){say('formMsg','Não foi possível salvar: '+(result.error.code==='23505'?'Esse número patrimonial já está cadastrado.':result.error.message),true);return}
+ if(result.error){
+  if(uploaded)await deleteFotoStorage(uploaded.path);
+  say('formMsg','Não foi possível salvar: '+(result.error.code==='23505'?'Esse número patrimonial já está cadastrado.':result.error.message),true);return}
+
+ // Remove do Storage a foto antiga, caso tenha sido trocada ou removida.
+ if(oldPath&&(uploaded||fotoState.remove))await deleteFotoStorage(oldPath);
  resetForm();say('formMsg','Bem salvo com sucesso.');await loadBens();
 };
 function filteredBens(q, situacao = '') {
@@ -1744,8 +1886,8 @@ function renderList() {
     const trh = document.createElement('tr');
 
     const headers = currentProfile?.perfil === 'ADMIN'
-        ? ['Patrimônio', 'Descrição', 'Localização', 'Situação', 'Ações']
-        : ['Patrimônio', 'Descrição', 'Localização', 'Situação'];
+        ? ['Foto', 'Patrimônio', 'Descrição', 'Localização', 'Situação', 'Ações']
+        : ['Foto', 'Patrimônio', 'Descrição', 'Localização', 'Situação'];
 
     headers.forEach(titulo => {
             const th = document.createElement('th');
@@ -1760,6 +1902,26 @@ function renderList() {
 
     slice.forEach(b => {
         const tr = document.createElement('tr');
+
+        const fotoCell = document.createElement('td');
+        fotoCell.className = 'foto-cell';
+        const fotoUrl = safeUrl(b.foto_url);
+        if (fotoUrl) {
+            const link = document.createElement('a');
+            link.href = fotoUrl;
+            link.target = '_blank';
+            link.rel = 'noopener';
+            const thumb = document.createElement('img');
+            thumb.className = 'foto-thumb';
+            thumb.loading = 'lazy';
+            thumb.alt = 'Foto do bem ' + b.patrimonio;
+            thumb.src = fotoUrl;
+            link.append(thumb);
+            fotoCell.append(link);
+        } else {
+            fotoCell.textContent = '—';
+        }
+        tr.append(fotoCell);
 
         [
             b.patrimonio,
@@ -1800,6 +1962,7 @@ function renderList() {
                     return;
                 }
 
+                if (b.foto_path) await deleteFotoStorage(b.foto_path);
                 selected.delete(b.id);
                 await loadBens();
             };
@@ -2131,7 +2294,7 @@ $('readSpwBtn').onclick = async () => {
     if (currentProfile?.perfil !== 'ADMIN') return;
     const file = $('spwFile').files?.[0];
     if (!file) {
-        say('spwMsg', 'Selecione o relatório PDF do SPW.', true);
+        say('spwMsg', 'Selecione o relatório PDF.', true);
         return;
     }
     if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
@@ -2191,7 +2354,7 @@ $('importSpwBtn').onclick = async () => {
 
     const confirmImport = confirm(
         'Confirma a importação de ' + selectedRows.length +
-        ' bem(ns) para o banco de dados? Os números já cadastrados não serão sobrescritos.'
+        ' bem(ns) para o Supabase? Os números já cadastrados não serão sobrescritos.'
     );
     if (!confirmImport) return;
 
