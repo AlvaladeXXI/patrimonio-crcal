@@ -1505,7 +1505,7 @@ td.table-actions {
 <button class="tab active" data-tab="cadastro">Cadastrar bem</button>
 <button class="tab alt" data-tab="bens">Bens cadastrados</button>
 <button class="tab alt" data-tab="etiquetas">Etiquetas</button>
-<button class="tab alt admin-only hidden" data-tab="importar">Importar SPW</button>
+<button class="tab alt admin-only hidden" data-tab="importar">Importar Relatório</button>
 <button class="tab alt admin-only hidden" data-tab="usuarios">Usuários</button>
 </nav>
 <section id="tab-cadastro" class="panel no-print">
@@ -1566,10 +1566,10 @@ td.table-actions {
 </section>
 
 <section id="tab-importar" class="panel hidden no-print admin-only">
-<h2>Importar bens do SPW</h2>
+<h2>Importar bens </h2>
 <p class="muted">Selecione o relatório “Termo de Responsabilidade” em PDF exportado pelo Spiderware. O sistema fará a leitura, mostrará uma prévia e identificará números patrimoniais já cadastrados. Nada será gravado até você confirmar.</p>
 <div class="import-box">
-  <label for="spwFile">Relatório SPW (PDF)</label>
+  <label for="spwFile">Relatório (PDF)</label>
   <input id="spwFile" type="file" accept="application/pdf,.pdf">
   <div class="actions">
     <button id="readSpwBtn">Ler e conferir PDF</button>
@@ -1584,7 +1584,7 @@ td.table-actions {
     </div>
     <div id="spwPreview" class="spw-preview"></div>
     <div class="actions">
-      <button id="importSpwBtn" disabled>Importar selecionados para o Supabase</button>
+      <button id="importSpwBtn" disabled>Importar selecionados para o banco de dados</button>
     </div>
     <p class="muted">A situação “ATIVO” do relatório será convertida para “EM USO”. “BAIXADO” continuará “BAIXADO”. Conta contábil, valor, documento e observação serão preservados no campo Observação do cadastro.</p>
   </div>
@@ -1859,7 +1859,7 @@ $('printLabels').onclick=()=>window.print();
 
 
 // ============================================================
-// IMPORTAÇÃO DO RELATÓRIO SPW (PDF)
+// IMPORTAÇÃO DO RELATÓRIO (PDF)
 // ============================================================
 
 let spwRows = [];
