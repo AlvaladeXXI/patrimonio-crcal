@@ -15,6 +15,7 @@ main{max-width:850px;margin:30px auto;padding:0 16px}.panel{background:#fff;padd
 .row{padding:14px 0;border-bottom:1px solid #e8edf2}.row strong{display:block;color:var(--azul);font-size:12px;margin-bottom:6px}.row span{font-size:15px;overflow-wrap:anywhere}
 .status{display:inline-block;background:#e8f3eb;color:#22683a;border-radius:5px;padding:6px 10px;font-weight:bold}
 .message{color:#657383;line-height:1.6}.error{color:#a51b18}footer{text-align:center;color:#84909d;font-size:11px;padding:20px}
+.photo{margin:6px 0 10px}.photo a{display:block}.photo img{display:block;width:100%;max-height:340px;object-fit:contain;background:#f2f5f8;border:1px solid #e0e6ec;border-radius:10px}
 @media(max-width:600px){.head{align-items:flex-start}.logo{width:55px;height:55px}h1{font-size:18px}.panel{padding:19px}}
 </style></head>
 <body>
@@ -31,11 +32,24 @@ async function consultar(){
  const id=new URLSearchParams(location.search).get('id');
  if(!id){host.textContent='Para consultar um bem, utilize a câmera do celular para escanear o QR Code da etiqueta patrimonial.';return}
  try{
-  const {data,error}=await db.from('bens_patrimoniais').select('patrimonio,descricao,localizacao,marca_modelo,situacao').eq('patrimonio',id).maybeSingle();
+  const cols='patrimonio,descricao,localizacao,marca_modelo,situacao';
+  let {data,error}=await db.from('bens_patrimoniais').select(cols+',foto_url').eq('patrimonio',id).maybeSingle();
+  // Se a coluna de foto ainda não existir na base, consulta sem ela.
+  if(error&&(error.code==='42703'||/foto_url/i.test(error.message||''))){
+   ({data,error}=await db.from('bens_patrimoniais').select(cols).eq('patrimonio',id).maybeSingle());
+  }
   host.replaceChildren();
   if(error)throw error;
   if(!data){host.textContent='Bem não localizado na base patrimonial. Verifique o número informado ou entre em contato com o CRCAL.';return}
   const number=document.createElement('div');number.className='number';number.textContent='Nº '+data.patrimonio;host.append(number);
+  const photoUrl=/^https:\/\//i.test(String(data.foto_url||'').trim())?String(data.foto_url).trim():'';
+  if(photoUrl){
+   const box=document.createElement('div');box.className='photo';
+   const link=document.createElement('a');link.href=photoUrl;link.target='_blank';link.rel='noopener';
+   const img=document.createElement('img');img.alt='Foto do bem '+data.patrimonio;img.src=photoUrl;
+   img.onerror=()=>box.remove();
+   link.append(img);box.append(link);host.append(box);
+  }
   field('Descrição',data.descricao);field('Localização',data.localizacao);field('Marca / modelo',data.marca_modelo);
   const row=document.createElement('div');row.className='row';const strong=document.createElement('strong');strong.textContent='Situação';
   const span=document.createElement('span');span.className='status';span.textContent=data.situacao||'Não informada';row.append(strong,span);host.append(row);
